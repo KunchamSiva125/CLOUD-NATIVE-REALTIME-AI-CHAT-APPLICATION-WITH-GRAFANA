@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="192" height="192">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#7c3aed" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <linearGradient id="bubble" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#f1f5f9" stop-opacity="0.85" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="url(#bg)" />
+  <path d="M140 180 C140 135, 175 100, 220 100 L320 100 C365 100, 400 135, 400 180 L400 250 C400 295, 365 330, 320 330 L220 330 L160 380 L160 330 C140 315, 140 295, 140 250 Z" fill="url(#bubble)" />
+  <polygon points="340,140 346,155 361,161 346,167 340,182 334,167 319,161 334,155" fill="#f59e0b" />
+  <circle cx="230" cy="230" r="10" fill="#4f46e5" />
+  <circle cx="270" cy="230" r="14" fill="#7c3aed" />
+  <circle cx="310" cy="230" r="10" fill="#06b6d4" />
+</svg>

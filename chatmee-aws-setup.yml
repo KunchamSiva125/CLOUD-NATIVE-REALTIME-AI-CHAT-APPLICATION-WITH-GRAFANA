@@ -1,0 +1,119 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'ChatMee 1-Click Automated Setup for AWS S3, Cognito User Pool, and IAM Access Keys'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: chatmee
+    Description: Base name for ChatMee resources
+
+Resources:
+  # ---------------- S3 BUCKET WITH CORS ----------------
+  ChatMeeStorageBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${ProjectName}-storage-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - '*'
+            AllowedMethods:
+              - GET
+              - PUT
+              - POST
+              - DELETE
+              - HEAD
+            AllowedOrigins:
+              - '*'
+            ExposedHeaders:
+              - ETag
+              - x-amz-server-side-encryption
+              - x-amz-request-id
+              - x-amz-id-2
+            MaxAge: 3000
+
+  # ---------------- COGNITO USER POOL ----------------
+  ChatMeeUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${ProjectName}-user-pool"
+      UsernameAttributes:
+        - email
+        - phone_number
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+
+  # ---------------- COGNITO PUBLIC APP CLIENT (NO SECRET) ----------------
+  ChatMeeUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "${ProjectName}-web-app"
+      UserPoolId: !Ref ChatMeeUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+
+  # ---------------- IAM USER FOR S3 UPLOADS ----------------
+  ChatMeeS3User:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: !Sub "${ProjectName}-s3-user"
+      Policies:
+        - PolicyName: ChatMeeS3FullAccessPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - 's3:*'
+                Resource:
+                  - !Sub "arn:aws:s3:::${ChatMeeStorageBucket}"
+                  - !Sub "arn:aws:s3:::${ChatMeeStorageBucket}/*"
+
+  ChatMeeS3AccessKey:
+    Type: AWS::IAM::AccessKey
+    Properties:
+      UserName: !Ref ChatMeeS3User
+
+Outputs:
+  AwsRegion:
+    Description: 'Your AWS Region to paste into ChatMee'
+    Value: !Ref "AWS::Region"
+
+  S3BucketName:
+    Description: 'AWS_S3_BUCKET_NAME to paste into ChatMee'
+    Value: !Ref ChatMeeStorageBucket
+
+  CognitoUserPoolId:
+    Description: 'COGNITO_USER_POOL_ID to paste into ChatMee'
+    Value: !Ref ChatMeeUserPool
+
+  CognitoClientId:
+    Description: 'COGNITO_CLIENT_ID to paste into ChatMee'
+    Value: !Ref ChatMeeUserPoolClient
+
+  AwsAccessKeyId:
+    Description: 'AWS_ACCESS_KEY_ID to paste into ChatMee'
+    Value: !Ref ChatMeeS3AccessKey
+
+  AwsSecretAccessKey:
+    Description: 'AWS_SECRET_ACCESS_KEY to paste into ChatMee'
+    Value: !GetAtt ChatMeeS3AccessKey.SecretAccessKey

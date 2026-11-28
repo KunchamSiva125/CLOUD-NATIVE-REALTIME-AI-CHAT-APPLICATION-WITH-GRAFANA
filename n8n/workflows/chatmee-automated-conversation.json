@@ -1,0 +1,42 @@
+{
+  "name": "chatmee-automated-conversation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatmee-automated-conversation",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Webhook Inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst mode = body.mode || 'DRAFT_ONLY';\nconst prompt = body.prompt || '';\nconst tone = body.tone || 'PROFESSIONAL';\nconst scope = body.approvedScope || 'General';\n\nlet responseText = '';\nif (mode === 'AUTO_REPLY') {\n  responseText = `[AI Auto-Reply] Regarding: \"${prompt}\". ${body.availabilityMessage || 'I am currently away, but I have noted this and will respond shortly.'}`;\n} else if (mode === 'DELEGATED') {\n  responseText = `[AI Delegated Assistant] In scope (${scope}): I\\'ve processed your inquiry \"${prompt}\". The next milestone is verified and on track.`;\n} else {\n  responseText = `[AI Suggested Draft] Hello! Thanks for reaching out about: ${prompt}. Let me review and follow up soon.`;\n}\n\nreturn [{\n  json: {\n    mode: mode,\n    automatedResponse: responseText,\n    timestamp: new Date().toISOString(),\n    disclosedAi: true\n  }\n}];"
+      },
+      "id": "node-conversation-agent",
+      "name": "Automate Chat Conversation Agent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Inbound": {
+      "main": [
+        [
+          {
+            "node": "Automate Chat Conversation Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

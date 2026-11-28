@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'ChatMee 1-Click Automated Cognito Setup (User Pool + Public App Client without Secret)'
+
+Parameters:
+  PoolName:
+    Type: String
+    Default: chatmee-user-pool
+    Description: Name of the Cognito User Pool
+
+Resources:
+  ChatMeeUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Ref PoolName
+      UsernameAttributes:
+        - email
+        - phone_number
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+
+  ChatMeeUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: chatmee-web-app
+      UserPoolId: !Ref ChatMeeUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+
+Outputs:
+  AwsRegion:
+    Description: 'AWS_REGION'
+    Value: !Ref "AWS::Region"
+
+  CognitoUserPoolId:
+    Description: 'COGNITO_USER_POOL_ID'
+    Value: !Ref ChatMeeUserPool
+
+  CognitoClientId:
+    Description: 'COGNITO_CLIENT_ID'
+    Value: !Ref ChatMeeUserPoolClient

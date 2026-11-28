@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090B12" />
+  <meta name="description" content="Chatia — Futuristic Neon AI Messaging & Collaboration Platform (2026)." />
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.svg" />
+
+  <!-- Neon Futuristic Typography: Inter & Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+
+  <title>ChatMee</title>
+  <script>
+    window.global = window;
+  </script>
+</head>
+
+<body class="dark-theme">
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+  <script>
+    // Service worker management:
+    // In development (localhost / 127.0.0.1), unregister any active service worker so it never breaks Vite HMR
+    if ('serviceWorker' in navigator) {
+      const isLocalhost = window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname.endsWith('.local');
+      if (isLocalhost) {
+        navigator.serviceWorker.getRegistrations().then((registrations) => {
+          for (const registration of registrations) {
+            registration.unregister();
+            console.log('ChatMee: Unregistered development ServiceWorker for clean Vite HMR');
+          }
+        });
+      } else if (window.location.protocol.startsWith('http')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js')
+            .then((registration) => {
+              console.log('ChatMee ServiceWorker registered with scope:', registration.scope);
+            })
+            .catch((err) => {
+              console.warn('ChatMee ServiceWorker registration failed:', err);
+            });
+        });
+      }
+    }
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,11 @@
+spring:
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/chatmee_test
+
+chatmee:
+  jwt:
+    secret: chatmee-super-secure-dev-jwt-secret-key-at-least-256-bits-long-2026!
+  storage:
+    use-local-fallback: true
+    local-dir: ./target/test-uploads

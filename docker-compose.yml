@@ -1,0 +1,141 @@
+version: '3.8'
+
+services:
+  # 1. Spring Boot Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chatmee-backend
+    ports:
+      - "${PORT_BACKEND:-8080}:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SERVER_PORT=8080
+      - SPRING_DATA_MONGODB_URI=mongodb://mongodb:27017/chatmee
+      - JWT_SECRET=${JWT_SECRET:-chatmee-super-secure-dev-jwt-secret-key-at-least-256-bits-long-2026!}
+      - AI_SERVICE_URL=http://ai-service:8000
+      - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN:-chatmee-internal-ai-service-token-2026}
+      - USE_LOCAL_STORAGE_FALLBACK=true
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+    networks:
+      - chatmee-net
+    restart: unless-stopped
+
+  # 2. React Vite PWA Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chatmee-frontend
+    ports:
+      - "${PORT_FRONTEND:-5173}:80"
+    depends_on:
+      - backend
+    networks:
+      - chatmee-net
+    restart: unless-stopped
+
+  # 3. FastAPI AI Microservice
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: chatmee-ai-service
+    ports:
+      - "${PORT_AI_SERVICE:-8000}:8000"
+    environment:
+      - ENVIRONMENT=development
+    networks:
+      - chatmee-net
+    restart: unless-stopped
+
+  # 4. MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: chatmee-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=chatmee
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - chatmee-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # 5. n8n Workflow Automation Engine
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: chatmee-n8n
+    ports:
+      - "${PORT_N8N:-5678}:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD:-chatmee_n8n_admin_pass}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    networks:
+      - chatmee-net
+    restart: unless-stopped
+
+  # 6. Prometheus Monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: chatmee-prometheus
+    ports:
+      - "${PORT_PROMETHEUS:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - chatmee-net
+    restart: unless-stopped
+
+  # 7. Grafana Dashboards
+  grafana:
+    image: grafana/grafana:latest
+    container_name: chatmee-grafana
+    ports:
+      - "${PORT_GRAFANA:-3000}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-chatmee_admin_monitor}
+      - GF_SECURITY_ALLOW_EMBEDDING=true
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_PANELS_DISABLE_SANITIZE_HTML=true
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - prometheus
+    networks:
+      - chatmee-net
+    restart: unless-stopped
+
+networks:
+  chatmee-net:
+    driver: bridge
+
+volumes:
+  mongo_data:
+  n8n_data:
+  prometheus_data:
+  grafana_data:

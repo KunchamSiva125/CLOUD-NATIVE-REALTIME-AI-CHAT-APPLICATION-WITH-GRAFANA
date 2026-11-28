@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing and Coverage
+coverage/
+.nyc_output
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Production Build Artifacts
+dist/
+build/
+target/
+*.jar
+*.war
+
+# Environment Variables & Secrets
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+
+# IDE and OS files
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Storage & Runtime Data
+scratch/
+temp/
+storage/
+backend/uploads/
+uploads/
+*.apk
+
+unslop/
+

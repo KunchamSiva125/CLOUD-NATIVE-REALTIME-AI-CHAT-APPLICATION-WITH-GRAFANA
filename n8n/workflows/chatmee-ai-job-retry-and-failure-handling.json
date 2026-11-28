@@ -1,0 +1,42 @@
+{
+  "name": "chatmee-ai-job-retry-and-failure-handling",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatmee-ai-job-retry-and-failure-handling",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Webhook Inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst attemptCount = (body.attemptCount || 0) + 1;\nconst maxRetries = 3;\n\nlet status = 'RETRYING';\nif (attemptCount >= maxRetries) {\n  status = 'FAILED_TERMINAL';\n}\n\nreturn [{\n  json: {\n    jobId: body.jobId,\n    jobType: body.jobType,\n    attemptCount: attemptCount,\n    status: status,\n    backoffSeconds: Math.pow(2, attemptCount),\n    fallbackTriggered: attemptCount >= maxRetries\n  }\n}];"
+      },
+      "id": "node-failure-handler",
+      "name": "Failure & Backoff Retry Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Inbound": {
+      "main": [
+        [
+          {
+            "node": "Failure & Backoff Retry Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

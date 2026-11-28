@@ -1,0 +1,31 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "ChatmeeApplication (Local Dev)",
+            "request": "launch",
+            "mainClass": "com.chatmee.ChatmeeApplication",
+            "projectName": "chatmee-backend",
+            "cwd": "${workspaceFolder}/backend",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "SPRING_PROFILES_ACTIVE": "dev",
+                "SPRING_DATA_MONGODB_URI": "mongodb://localhost:27017/chatmee",
+                "SPRING_DATA_MONGODB_AUTO_INDEX_CREATION": "false"
+            }
+        },
+        {
+            "type": "java",
+            "name": "ChatmeeApplication (MongoDB Atlas Cloud)",
+            "request": "launch",
+            "mainClass": "com.chatmee.ChatmeeApplication",
+            "projectName": "chatmee-backend",
+            "cwd": "${workspaceFolder}/backend",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "SPRING_PROFILES_ACTIVE": "dev"
+            }
+        }
+    ]
+}

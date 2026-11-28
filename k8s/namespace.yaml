@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chatmee
+  labels:
+    app.kubernetes.io/name: chatmee
+    app.kubernetes.io/part-of: chatmee-platform

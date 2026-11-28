@@ -1,0 +1,71 @@
+server:
+  port: ${PORT:${SERVER_PORT:8080}}
+  error:
+    include-message: always
+    include-binding-errors: always
+  tomcat:
+    max-swallow-size: -1
+    max-http-form-post-size: -1
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/xml,text/plain,application/javascript,text/css
+
+spring:
+  application:
+    name: chatmee-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  data:
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/chatmee}
+      auto-index-creation: ${AUTO_INDEX_CREATION:false}
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10GB
+      max-request-size: 10GB
+
+chatmee:
+  jwt:
+    secret: ${JWT_SECRET:chatmee-super-secure-dev-jwt-secret-key-at-least-256-bits-long-2026!}
+    expiration-ms: 86400000 # 24 hours
+  cognito:
+    enabled: ${COGNITO_ENABLED:true}
+    user-pool-id: ${COGNITO_USER_POOL_ID:ap-south-1_J6uy2AyQf}
+    client-id: ${COGNITO_CLIENT_ID:11doh0aqsfe47cfmkn4h2ctgq0}
+    client-secret: ${COGNITO_CLIENT_SECRET:}
+    region: ${AWS_REGION:ap-south-1}
+  storage:
+    use-local-fallback: ${USE_LOCAL_STORAGE_FALLBACK:true}
+    local-dir: ${LOCAL_STORAGE_DIR:./uploads}
+    s3-bucket: ${AWS_S3_BUCKET_NAME:chatmee-attachments-2026}
+    access-key-id: ${AWS_ACCESS_KEY_ID:AKIAIOSFODNN7EXAMPLE}
+    secret-access-key: ${AWS_SECRET_ACCESS_KEY:wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY}
+    region: ${AWS_REGION:ap-south-1}
+  ai-service:
+    url: ${AI_SERVICE_URL:http://localhost:8000}
+    token: ${AI_SERVICE_TOKEN:chatmee-internal-ai-service-token-2026}
+  n8n:
+    enabled: ${N8N_ENABLED:false}
+    url: ${N8N_URL:http://localhost:5678}
+    webhook-path: /webhook/chatmee-ai
+    api-key: ${N8N_INTERNAL_API_KEY:chatmee-n8n-internal-key-2026}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+    prometheus:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: chatmee-backend

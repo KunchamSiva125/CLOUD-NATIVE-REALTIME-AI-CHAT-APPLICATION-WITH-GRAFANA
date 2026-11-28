@@ -1,0 +1,42 @@
+{
+  "name": "chatmee-voice-transcription",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatmee-voice-transcription",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Webhook Inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst language = body.language || 'en';\nreturn [{\n  json: {\n    transcription: 'Thank you for the update. Let\\'s sync tomorrow at 10 AM regarding the deployment pipeline.',\n    detectedLanguage: language,\n    durationSeconds: 7.2,\n    segments: [\n      '[00:00 - 00:03] Thank you for the update.',\n      '[00:03 - 00:07] Let\\'s sync tomorrow at 10 AM regarding the deployment pipeline.'\n    ]\n  }\n}];"
+      },
+      "id": "node-transcription-engine",
+      "name": "Audio Transcription Processing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Inbound": {
+      "main": [
+        [
+          {
+            "node": "Audio Transcription Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

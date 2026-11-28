@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatmee-ai-service
+  namespace: chatmee
+  labels:
+    app: chatmee-ai-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chatmee-ai-service
+  template:
+    metadata:
+      labels:
+        app: chatmee-ai-service
+    spec:
+      containers:
+        - name: ai-service
+          image: chatmee/ai-service:latest
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatmee-ai-service
+  namespace: chatmee
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8000
+      targetPort: 8000
+  selector:
+    app: chatmee-ai-service

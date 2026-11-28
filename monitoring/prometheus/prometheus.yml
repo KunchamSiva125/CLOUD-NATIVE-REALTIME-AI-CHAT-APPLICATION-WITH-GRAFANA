@@ -1,0 +1,48 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Spring Boot Backend Actuator Micrometer Endpoint
+  - job_name: 'chatmee-backend'
+    metrics_path: '/actuator/prometheus'
+    scrape_timeout: 4s
+    static_configs:
+      - targets: ['host.docker.internal:8080']
+        labels:
+          environment: 'docker-to-host'
+          service: 'backend'
+      - targets: ['backend:8080']
+        labels:
+          environment: 'docker-compose'
+          service: 'backend'
+      - targets: ['localhost:8080']
+        labels:
+          environment: 'standalone-host'
+          service: 'backend'
+
+  # FastAPI AI Microservice Prometheus Endpoint
+  - job_name: 'chatmee-ai-service'
+    metrics_path: '/metrics'
+    scrape_timeout: 4s
+    static_configs:
+      - targets: ['host.docker.internal:8000']
+        labels:
+          environment: 'docker-to-host'
+          service: 'ai-service'
+      - targets: ['ai-service:8000']
+        labels:
+          environment: 'docker-compose'
+          service: 'ai-service'
+      - targets: ['localhost:8000']
+        labels:
+          environment: 'standalone-host'
+          service: 'ai-service'
+
+  # Prometheus Self-Monitoring
+  - job_name: 'prometheus'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'prometheus'
