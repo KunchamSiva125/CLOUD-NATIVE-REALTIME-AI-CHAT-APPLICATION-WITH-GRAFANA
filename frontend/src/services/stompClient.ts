@@ -40,7 +40,11 @@ class StompChatClient {
       this.client = null;
     }
 
-    const wsEndpoint = (import.meta.env.VITE_WS_BASE_URL ? import.meta.env.VITE_WS_BASE_URL.replace(/\/$/, '') : '') + '/ws';
+    const rawWsBase = (import.meta.env.VITE_WS_BASE_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
+    const normalizedWsBase = rawWsBase
+      ? (rawWsBase.startsWith('http://') || rawWsBase.startsWith('https://') || rawWsBase.startsWith('ws://') || rawWsBase.startsWith('wss://') ? rawWsBase : `https://${rawWsBase}`).replace(/\/$/, '')
+      : '';
+    const wsEndpoint = (normalizedWsBase ? normalizedWsBase : '') + '/ws';
 
     this.client = new Client({
       // Use SockJS fallback if standard WebSocket handshake encounters proxy/firewall

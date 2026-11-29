@@ -4,7 +4,11 @@ import {
   DeviceSession, AiAutomationConfig, AiJob
 } from '../types';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '') : '') + '/api/v1';
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const normalizedApiBase = rawApiBase
+  ? (rawApiBase.startsWith('http://') || rawApiBase.startsWith('https://') ? rawApiBase : `https://${rawApiBase}`).replace(/\/$/, '')
+  : '';
+const API_BASE = (normalizedApiBase ? normalizedApiBase : '') + '/api/v1';
 
 class ApiService {
   private token: string | null = null;
