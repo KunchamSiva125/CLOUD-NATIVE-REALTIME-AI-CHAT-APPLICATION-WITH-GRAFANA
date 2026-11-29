@@ -97,6 +97,10 @@ Frontend runs on `http://localhost:5173`.
 ---
 
 ## 📜 Documentation Index
+- [Raspberry Pi 4 Edge Deployment & Hardware Guide](file:///docs/RASPBERRY_PI_SETUP_GUIDE.md)
+- [Render Cloud Deployment Guide](file:///docs/RENDER_DEPLOYMENT_GUIDE.md)
+- [Admin Monitoring & Grafana Telemetry](file:///docs/admin-monitoring-setup.md)
+- [Capstone Final Project Report](file:///docs/CAPSTONE_FINAL_PROJECT_REPORT.md)
 - [Architecture & Boundaries](file:///docs/architecture.md)
 - [REST API Specification](file:///docs/api.md)
 - [WebSocket & STOMP Protocol](file:///docs/websocket-events.md)
