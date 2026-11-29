@@ -5,13 +5,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
+import jakarta.annotation.PreDestroy;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 
 @Service
@@ -38,11 +41,30 @@ public class CognitoService {
         return enabled;
     }
 
-    private CognitoIdentityProviderClient buildClient() {
-        return CognitoIdentityProviderClient.builder()
-                .region(Region.of(region))
-                .credentialsProvider(AnonymousCredentialsProvider.create())
-                .build();
+    private volatile CognitoIdentityProviderClient cachedClient;
+
+    private synchronized CognitoIdentityProviderClient getClient() {
+        if (cachedClient == null) {
+            ClientOverrideConfiguration config = ClientOverrideConfiguration.builder()
+                    .apiCallTimeout(Duration.ofSeconds(4))
+                    .apiCallAttemptTimeout(Duration.ofSeconds(3))
+                    .build();
+            cachedClient = CognitoIdentityProviderClient.builder()
+                    .region(Region.of(region))
+                    .credentialsProvider(AnonymousCredentialsProvider.create())
+                    .overrideConfiguration(config)
+                    .build();
+        }
+        return cachedClient;
+    }
+
+    @PreDestroy
+    public void cleanup() {
+        if (cachedClient != null) {
+            try {
+                cachedClient.close();
+            } catch (Exception ignored) {}
+        }
     }
 
     public String calculateSecretHash(String username) {
@@ -65,7 +87,8 @@ public class CognitoService {
     public boolean dispatchRealEmailOtp(String email, String password) {
         if (!enabled) return false;
         String pass = (password != null && password.length() >= 8) ? password : "ChatMee@Live2026!";
-        try (CognitoIdentityProviderClient client = buildClient()) {
+        try {
+            CognitoIdentityProviderClient client = getClient();
             SignUpRequest.Builder builder = SignUpRequest.builder()
                     .clientId(clientId)
                     .username(email)
@@ -90,7 +113,8 @@ public class CognitoService {
     public boolean dispatchRealSmsOtp(String phone, String password) {
         if (!enabled) return false;
         String pass = (password != null && password.length() >= 8) ? password : "ChatMee@Live2026!";
-        try (CognitoIdentityProviderClient client = buildClient()) {
+        try {
+            CognitoIdentityProviderClient client = getClient();
             SignUpRequest.Builder builder = SignUpRequest.builder()
                     .clientId(clientId)
                     .username(phone)
@@ -114,7 +138,8 @@ public class CognitoService {
 
     public boolean resendConfirmationCode(String username) {
         if (!enabled) return false;
-        try (CognitoIdentityProviderClient client = buildClient()) {
+        try {
+            CognitoIdentityProviderClient client = getClient();
             ResendConfirmationCodeRequest.Builder builder = ResendConfirmationCodeRequest.builder()
                     .clientId(clientId)
                     .username(username);
@@ -133,7 +158,8 @@ public class CognitoService {
 
     public boolean confirmSignUp(String username, String confirmationCode) {
         if (!enabled) return false;
-        try (CognitoIdentityProviderClient client = buildClient()) {
+        try {
+            CognitoIdentityProviderClient client = getClient();
             ConfirmSignUpRequest.Builder builder = ConfirmSignUpRequest.builder()
                     .clientId(clientId)
                     .username(username)

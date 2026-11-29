@@ -170,7 +170,9 @@ public class AuthService {
         boolean isLocalValid = challenge.getOtpCode().equals(inputCode);
         boolean isCognitoValid = false;
 
-        if (cognitoService != null && cognitoService.isEnabled()) {
+        // Verify local OTP challenge first (instantaneous)
+        // If not matched, verify against AWS Cognito in case code was issued directly by Cognito
+        if (!isLocalValid && cognitoService != null && cognitoService.isEnabled()) {
             isCognitoValid = cognitoService.confirmSignUp(canonicalPhone, inputCode);
         }
 
@@ -254,7 +256,7 @@ public class AuthService {
             String inputCode = request.getOtpCode().trim();
             boolean isLocalValid = challenge.getOtpCode().equals(inputCode);
             boolean isCognitoValid = false;
-            if (cognitoService != null && cognitoService.isEnabled()) {
+            if (!isLocalValid && cognitoService != null && cognitoService.isEnabled()) {
                 isCognitoValid = cognitoService.confirmSignUp(canonicalPhone, inputCode);
             }
             if ((!isLocalValid && !isCognitoValid) || Instant.now().isAfter(challenge.getExpiresAt())) {
@@ -346,7 +348,9 @@ public class AuthService {
         boolean isLocalValid = challenge.getOtpCode().equals(inputCode);
         boolean isCognitoValid = false;
 
-        if (cognitoService != null && cognitoService.isEnabled()) {
+        // Verify local OTP challenge first (instantaneous)
+        // If not matched, verify against AWS Cognito in case code was issued directly by Cognito
+        if (!isLocalValid && cognitoService != null && cognitoService.isEnabled()) {
             isCognitoValid = cognitoService.confirmSignUp(canonicalEmail, inputCode);
         }
 

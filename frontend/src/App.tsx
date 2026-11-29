@@ -26,6 +26,7 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavTabType>('chats');
   const [showSettings, setShowSettings] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [contactsSearchQuery, setContactsSearchQuery] = useState('');
   const [contactsSearchResults, setContactsSearchResults] = useState<User[]>([]);
   const [isContactsSearching, setIsContactsSearching] = useState(false);
@@ -121,38 +122,30 @@ export const App: React.FC = () => {
     }
   }, [theme]);
 
-  // Initial App Load & Dev Auth
+  // Initial App Load & Production Authentication Verification
   useEffect(() => {
     initAuthAndData();
   }, []);
 
   const initAuthAndData = async () => {
     try {
-      let user: User;
       const existingToken = api.getToken();
       if (!existingToken) {
-        // Automatically provision Alice Smith for instantaneous development experience
-        await api.devLogin('alice@chatmee.app', 'Alice Smith');
-        user = await api.getCurrentUser();
-      } else {
-        user = await api.getCurrentUser();
+        setCurrentUser(null);
+        setIsCheckingAuth(false);
+        return;
       }
+      const user = await api.getCurrentUser();
       setCurrentUser(user);
       await loadInitialData(user.id);
       stompClient.connect();
     } catch (e) {
-      console.warn('Initial auth failed, relogging as Alice...', e);
-      try {
-        api.setToken(null);
-        api.setRefreshToken(null);
-        await api.devLogin('alice@chatmee.app', 'Alice Smith');
-        const user = await api.getCurrentUser();
-        setCurrentUser(user);
-        await loadInitialData(user.id);
-        stompClient.connect();
-      } catch (err) {
-        console.error('Fatal initialization error', err);
-      }
+      console.warn('Authentication token expired or session terminated:', e);
+      api.setToken(null);
+      api.setRefreshToken(null);
+      setCurrentUser(null);
+    } finally {
+      setIsCheckingAuth(false);
     }
   };
 
@@ -573,6 +566,36 @@ export const App: React.FC = () => {
 
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
   const activeMessages = activeConversationId ? messagesMap[activeConversationId] || [] : [];
+
+  if (isCheckingAuth) {
+    return (
+      <div className="atelier-layout-root" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+        <div className="ambient-aurora-canvas" aria-hidden="true" />
+        <div style={{ textAlign: 'center', zIndex: 10 }}>
+          <div className="spinner" style={{ margin: '0 auto 16px', width: '32px', height: '32px' }} />
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Connecting to ChatMee...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="atelier-layout-root" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+        <div className="ambient-aurora-canvas" aria-hidden="true" />
+        <AuthModal
+          isOpen={true}
+          onSuccess={async (user) => {
+            setCurrentUser(user);
+            setShowAuthModal(false);
+            await loadInitialData(user.id);
+            stompClient.connect();
+          }}
+        />
+        <PwaInstallPromptModal />
+      </div>
+    );
+  }
 
   return (
     <div className="atelier-layout-root">
