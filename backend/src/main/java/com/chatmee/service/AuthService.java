@@ -19,6 +19,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class AuthService {
@@ -133,10 +134,16 @@ public class AuthService {
         log.info(">>> [CHATMEE OTP DISPATCH] Mobile: {} | OTP CODE: {} <<<", canonicalPhone, otpCode);
         log.info("==================================================================");
 
-        // Trigger real AWS Cognito SMS delivery
+        // Trigger real AWS Cognito SMS delivery asynchronously (<25ms API response)
         if (cognitoService != null && cognitoService.isEnabled()) {
-            boolean sent = cognitoService.dispatchRealSmsOtp(canonicalPhone, null);
-            log.info("Cognito real SMS dispatch for {}: status={}", canonicalPhone, sent);
+            CompletableFuture.runAsync(() -> {
+                try {
+                    boolean sent = cognitoService.dispatchRealSmsOtp(canonicalPhone, null);
+                    log.info("Cognito real SMS dispatch for {}: status={}", canonicalPhone, sent);
+                } catch (Exception e) {
+                    log.error("Cognito background SMS error for {}: {}", canonicalPhone, e.getMessage());
+                }
+            });
         }
 
         // Return challenge with previewCode for development reassurance
@@ -303,10 +310,16 @@ public class AuthService {
         log.info(">>> [CHATMEE OTP DISPATCH] Email: {} | OTP CODE: {} <<<", canonicalEmail, otpCode);
         log.info("==================================================================");
 
-        // Trigger real AWS Cognito Email delivery
+        // Trigger real AWS Cognito Email delivery asynchronously (<25ms API response)
         if (cognitoService != null && cognitoService.isEnabled()) {
-            boolean sent = cognitoService.dispatchRealEmailOtp(canonicalEmail, null);
-            log.info("Cognito real email dispatch for {}: status={}", canonicalEmail, sent);
+            CompletableFuture.runAsync(() -> {
+                try {
+                    boolean sent = cognitoService.dispatchRealEmailOtp(canonicalEmail, null);
+                    log.info("Cognito real email dispatch for {}: status={}", canonicalEmail, sent);
+                } catch (Exception e) {
+                    log.error("Cognito background email error for {}: {}", canonicalEmail, e.getMessage());
+                }
+            });
         }
 
         // Return challenge with previewCode for development reassurance

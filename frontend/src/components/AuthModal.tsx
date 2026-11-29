@@ -890,7 +890,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onSuccess, onClose
                       className={otpVerified ? 'btn-secondary' : 'btn-primary'}
                       style={{ flexShrink: 0, padding: '0 14px', fontSize: '0.82rem' }}
                     >
-                      {otpVerified ? 'Verified ✓' : resendCooldown > 0 ? `${resendCooldown}s` : 'Verify'}
+                      {otpVerified ? 'Verified ✓' : loading ? 'Sending...' : resendCooldown > 0 ? `${resendCooldown}s` : 'Verify'}
                     </button>
                   </div>
                 </div>
@@ -1020,7 +1020,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onSuccess, onClose
                       className={otpVerified ? 'btn-secondary' : 'btn-primary'}
                       style={{ flexShrink: 0, padding: '0 14px', fontSize: '0.82rem' }}
                     >
-                      {otpVerified ? 'Verified ✓' : resendCooldown > 0 ? `${resendCooldown}s` : 'Verify'}
+                      {otpVerified ? 'Verified ✓' : loading ? 'Sending...' : resendCooldown > 0 ? `${resendCooldown}s` : 'Verify'}
                     </button>
                   </div>
                 </div>

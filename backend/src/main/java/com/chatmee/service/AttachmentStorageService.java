@@ -24,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import jakarta.annotation.PreDestroy;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -59,6 +60,27 @@ public class AttachmentStorageService {
 
     @Value("${chatmee.storage.region:ap-south-1}")
     private String awsRegion;
+
+    private volatile S3Presigner cachedPresigner;
+
+    private synchronized S3Presigner getPresigner() {
+        if (cachedPresigner == null && accessKeyId != null && !accessKeyId.isBlank() && secretAccessKey != null && !secretAccessKey.isBlank()) {
+            cachedPresigner = S3Presigner.builder()
+                    .region(Region.of(awsRegion))
+                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKeyId, secretAccessKey)))
+                    .build();
+        }
+        return cachedPresigner;
+    }
+
+    @PreDestroy
+    public void cleanup() {
+        if (cachedPresigner != null) {
+            try {
+                cachedPresigner.close();
+            } catch (Exception ignored) {}
+        }
+    }
 
     public AttachmentStorageService(AttachmentRepository attachmentRepository,
                                     MultipartUploadSessionRepository multipartRepository,
@@ -381,11 +403,9 @@ public class AttachmentStorageService {
     }
 
     private String generatePresignedPutUrl(String objectKey, String contentType) {
-        if (accessKeyId != null && !accessKeyId.isBlank() && secretAccessKey != null && !secretAccessKey.isBlank()) {
-            try (S3Presigner presigner = S3Presigner.builder()
-                    .region(Region.of(awsRegion))
-                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKeyId, secretAccessKey)))
-                    .build()) {
+        S3Presigner presigner = getPresigner();
+        if (presigner != null) {
+            try {
                 PutObjectRequest putRequest = PutObjectRequest.builder()
                         .bucket(s3Bucket)
                         .key(objectKey)
@@ -406,11 +426,9 @@ public class AttachmentStorageService {
     }
 
     private String generatePresignedGetUrl(String objectKey) {
-        if (accessKeyId != null && !accessKeyId.isBlank() && secretAccessKey != null && !secretAccessKey.isBlank()) {
-            try (S3Presigner presigner = S3Presigner.builder()
-                    .region(Region.of(awsRegion))
-                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKeyId, secretAccessKey)))
-                    .build()) {
+        S3Presigner presigner = getPresigner();
+        if (presigner != null) {
+            try {
                 GetObjectRequest getRequest = GetObjectRequest.builder()
                         .bucket(s3Bucket)
                         .key(objectKey)
