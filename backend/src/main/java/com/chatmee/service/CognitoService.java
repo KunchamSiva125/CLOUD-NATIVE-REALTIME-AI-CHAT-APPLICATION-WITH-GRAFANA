@@ -63,7 +63,8 @@ public class CognitoService {
         if (cachedClient != null) {
             try {
                 cachedClient.close();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -73,7 +74,8 @@ public class CognitoService {
         }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            SecretKeySpec secretKeySpec = new SecretKeySpec(clientSecret.trim().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+            SecretKeySpec secretKeySpec = new SecretKeySpec(clientSecret.trim().getBytes(StandardCharsets.UTF_8),
+                    "HmacSHA256");
             mac.init(secretKeySpec);
             mac.update(username.trim().getBytes(StandardCharsets.UTF_8));
             byte[] rawHmac = mac.doFinal(clientId.trim().getBytes(StandardCharsets.UTF_8));
@@ -85,7 +87,8 @@ public class CognitoService {
     }
 
     public boolean dispatchRealEmailOtp(String email, String password) {
-        if (!enabled) return false;
+        if (!enabled)
+            return false;
         String pass = (password != null && password.length() >= 8) ? password : "ChatMee@Live2026!";
         try {
             CognitoIdentityProviderClient client = getClient();
@@ -96,10 +99,12 @@ public class CognitoService {
                     .userAttributes(AttributeType.builder().name("email").value(email).build());
 
             String hash = calculateSecretHash(email);
-            if (hash != null) builder.secretHash(hash);
+            if (hash != null)
+                builder.secretHash(hash);
 
             SignUpResponse response = client.signUp(builder.build());
-            log.info(">>> [AWS COGNITO REAL EMAIL SENT] Successfully sent real OTP email to {} via delivery: {}", email, response.codeDeliveryDetails());
+            log.info(">>> [AWS COGNITO REAL EMAIL SENT] Successfully sent real OTP email to {} via delivery: {}", email,
+                    response.codeDeliveryDetails());
             return true;
         } catch (UsernameExistsException e) {
             log.info("User {} already in Cognito, requesting resendConfirmationCode...", email);
@@ -111,7 +116,8 @@ public class CognitoService {
     }
 
     public boolean dispatchRealSmsOtp(String phone, String password) {
-        if (!enabled) return false;
+        if (!enabled)
+            return false;
         String pass = (password != null && password.length() >= 8) ? password : "ChatMee@Live2026!";
         try {
             CognitoIdentityProviderClient client = getClient();
@@ -122,10 +128,12 @@ public class CognitoService {
                     .userAttributes(AttributeType.builder().name("phone_number").value(phone).build());
 
             String hash = calculateSecretHash(phone);
-            if (hash != null) builder.secretHash(hash);
+            if (hash != null)
+                builder.secretHash(hash);
 
             SignUpResponse response = client.signUp(builder.build());
-            log.info(">>> [AWS COGNITO REAL SMS SENT] Successfully triggered real SMS to {} via delivery: {}", phone, response.codeDeliveryDetails());
+            log.info(">>> [AWS COGNITO REAL SMS SENT] Successfully triggered real SMS to {} via delivery: {}", phone,
+                    response.codeDeliveryDetails());
             return true;
         } catch (UsernameExistsException e) {
             log.info("Phone user {} already in Cognito, resending confirmation code...", phone);
@@ -137,7 +145,8 @@ public class CognitoService {
     }
 
     public boolean resendConfirmationCode(String username) {
-        if (!enabled) return false;
+        if (!enabled)
+            return false;
         try {
             CognitoIdentityProviderClient client = getClient();
             ResendConfirmationCodeRequest.Builder builder = ResendConfirmationCodeRequest.builder()
@@ -145,10 +154,12 @@ public class CognitoService {
                     .username(username);
 
             String hash = calculateSecretHash(username);
-            if (hash != null) builder.secretHash(hash);
+            if (hash != null)
+                builder.secretHash(hash);
 
             ResendConfirmationCodeResponse response = client.resendConfirmationCode(builder.build());
-            log.info(">>> [AWS COGNITO RESEND] Re-sent verification code to {}: {}", username, response.codeDeliveryDetails());
+            log.info(">>> [AWS COGNITO RESEND] Re-sent verification code to {}: {}", username,
+                    response.codeDeliveryDetails());
             return true;
         } catch (Exception e) {
             log.error(">>> [AWS COGNITO RESEND ERROR] Failed to resend code to {}: {}", username, e.getMessage());
@@ -157,7 +168,8 @@ public class CognitoService {
     }
 
     public boolean confirmSignUp(String username, String confirmationCode) {
-        if (!enabled) return false;
+        if (!enabled)
+            return false;
         try {
             CognitoIdentityProviderClient client = getClient();
             ConfirmSignUpRequest.Builder builder = ConfirmSignUpRequest.builder()
@@ -166,7 +178,8 @@ public class CognitoService {
                     .confirmationCode(confirmationCode);
 
             String hash = calculateSecretHash(username);
-            if (hash != null) builder.secretHash(hash);
+            if (hash != null)
+                builder.secretHash(hash);
 
             client.confirmSignUp(builder.build());
             log.info(">>> [AWS COGNITO CONFIRMED] User {} successfully CONFIRMED in AWS Cognito User Pool!", username);
@@ -176,10 +189,12 @@ public class CognitoService {
                 log.info("User {} is already CONFIRMED in AWS Cognito User Pool.", username);
                 return true;
             }
-            log.error(">>> [AWS COGNITO CONFIRM ERROR] Confirmation failed in Cognito for {}: {}", username, e.getMessage());
+            log.error(">>> [AWS COGNITO CONFIRM ERROR] Confirmation failed in Cognito for {}: {}", username,
+                    e.getMessage());
             return false;
         } catch (Exception e) {
-            log.error(">>> [AWS COGNITO CONFIRM ERROR] Confirmation failed in Cognito for {}: {}", username, e.getMessage());
+            log.error(">>> [AWS COGNITO CONFIRM ERROR] Confirmation failed in Cognito for {}: {}", username,
+                    e.getMessage());
             return false;
         }
     }
