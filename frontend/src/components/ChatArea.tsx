@@ -832,11 +832,15 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                background: directStatus.toLowerCase() === 'offline' ? 'var(--color-offline)' : 'var(--color-online)'
+                background: isTypingActive ? '#10b981' : (directStatus.toLowerCase() === 'offline' ? 'var(--color-offline)' : 'var(--color-online)')
               }} />
-              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                {conversation.type === 'DIRECT' ? `${directStatus} • ` : ''}
-                {conversation.memberIds.length} member{conversation.memberIds.length > 1 ? 's' : ''} • E2E Encrypted
+              <p style={{
+                fontSize: '0.76rem',
+                color: isTypingActive ? '#10b981' : 'var(--text-muted)',
+                fontWeight: isTypingActive ? 600 : 400
+              }}>
+                {isTypingActive ? 'typing...' : (conversation.type === 'DIRECT' ? `${directStatus} • ` : '')}
+                {!isTypingActive && `${conversation.memberIds.length} member${conversation.memberIds.length > 1 ? 's' : ''} • E2E Encrypted`}
               </p>
             </div>
           </div>

@@ -18,6 +18,8 @@ class StompChatClient {
   private callCallbacks: Map<string, Set<CallCallback>> = new Map();
   private brokerSubscriptions: Map<string, BrokerSubscriptionPair> = new Map();
   private isConnected = false;
+  private isConnecting = false;
+  private pendingConnectCallbacks: (() => void)[] = [];
 
   public isSocketConnected(): boolean {
     return this.isConnected;
@@ -30,13 +32,30 @@ class StompChatClient {
       return;
     }
 
-    if (this.client && this.isConnected) {
+    if (this.isConnected) {
       if (onConnected) onConnected();
       return;
     }
 
+    if (this.isConnecting) {
+      if (onConnected) {
+        this.pendingConnectCallbacks.push(onConnected);
+      }
+      return;
+    }
+
+    if (onConnected) {
+      this.pendingConnectCallbacks.push(onConnected);
+    }
+
+    this.isConnecting = true;
+
     if (this.client) {
-      this.client.deactivate();
+      try {
+        this.client.deactivate();
+      } catch (e) {
+        // Ignore error during cleanup
+      }
       this.client = null;
     }
 
@@ -55,25 +74,41 @@ class StompChatClient {
       debug: (_str) => {
         // debug logging
       },
-      reconnectDelay: 3000,
+      reconnectDelay: 2500,
       heartbeatIncoming: 10000,
       heartbeatOutgoing: 10000,
       onConnect: () => {
         this.isConnected = true;
+        this.isConnecting = false;
         console.log('STOMP: Connected successfully');
 
         // Automatically activate broker subscriptions for all registered conversations!
         this.resubscribeAll();
 
-        if (onConnected) onConnected();
+        const callbacks = [...this.pendingConnectCallbacks];
+        this.pendingConnectCallbacks = [];
+        callbacks.forEach((cb) => {
+          try {
+            cb();
+          } catch (e) {
+            console.error('Error in onConnect callback', e);
+          }
+        });
       },
       onDisconnect: () => {
         this.isConnected = false;
+        this.isConnecting = false;
         this.brokerSubscriptions.clear();
         console.log('STOMP: Disconnected');
       },
       onStompError: (frame) => {
         console.error('STOMP broker error:', frame.headers['message']);
+        this.isConnected = false;
+        this.isConnecting = false;
+      },
+      onWebSocketClose: () => {
+        this.isConnected = false;
+        this.isConnecting = false;
       }
     });
 
@@ -194,18 +229,28 @@ class StompChatClient {
   }
 
   sendConversationMessage(conversationId: string, payload: any) {
+    if (!this.isConnected) {
+      this.connect();
+    }
     if (this.client && this.isConnected) {
+      const token = api.getToken();
       this.client.publish({
         destination: `/app/conversations/${conversationId}/send`,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: JSON.stringify(payload)
       });
     }
   }
 
   sendTyping(conversationId: string, isTyping: boolean) {
+    if (!this.isConnected) {
+      this.connect();
+    }
     if (this.client && this.isConnected) {
+      const token = api.getToken();
       this.client.publish({
         destination: `/app/conversations/${conversationId}/typing`,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: JSON.stringify({ isTyping })
       });
     }
@@ -213,8 +258,10 @@ class StompChatClient {
 
   sendReadCursor(conversationId: string, messageId: string) {
     if (this.client && this.isConnected) {
+      const token = api.getToken();
       this.client.publish({
         destination: `/app/conversations/${conversationId}/read`,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: JSON.stringify({ messageId })
       });
     }
@@ -222,8 +269,10 @@ class StompChatClient {
 
   sendPresence(status: string) {
     if (this.client && this.isConnected) {
+      const token = api.getToken();
       this.client.publish({
         destination: `/app/presence`,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: JSON.stringify({ status })
       });
     }
@@ -268,8 +317,10 @@ class StompChatClient {
 
   sendCallSignal(conversationId: string, signal: CallSignal) {
     if (this.client && this.isConnected) {
+      const token = api.getToken();
       this.client.publish({
         destination: `/app/conversations/${conversationId}/call/signal`,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: JSON.stringify(signal)
       });
     }

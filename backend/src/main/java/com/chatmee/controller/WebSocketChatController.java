@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -45,9 +46,10 @@ public class WebSocketChatController {
     public void handleIncomingMessage(
             @DestinationVariable String conversationId,
             @Payload MessageDto.SendMessageRequest request,
+            SimpMessageHeaderAccessor headerAccessor,
             Principal principal) {
 
-        String userId = getUserId(principal);
+        String userId = resolveUserId(principal, headerAccessor);
         if (userId == null) {
             log.warn("Unauthenticated WebSocket message rejected");
             return;
@@ -66,20 +68,26 @@ public class WebSocketChatController {
     public void handleTypingIndicator(
             @DestinationVariable String conversationId,
             @Payload Map<String, Object> payload,
+            SimpMessageHeaderAccessor headerAccessor,
             Principal principal) {
 
-        String userId = getUserId(principal);
+        String userId = resolveUserId(principal, headerAccessor);
         if (userId == null) return;
 
         try {
             conversationService.assertMember(conversationId, userId);
             boolean isTyping = Boolean.TRUE.equals(payload.get("isTyping"));
-            Map<String, Object> event = Map.of(
-                    "type", "TYPING_INDICATOR",
-                    "conversationId", conversationId,
-                    "userId", userId,
-                    "isTyping", isTyping
-            );
+            UserPrincipal userPrincipal = resolveUserPrincipal(principal, headerAccessor);
+            String displayName = userPrincipal != null ? userPrincipal.getDisplayName() : null;
+
+            Map<String, Object> event = new HashMap<>();
+            event.put("type", "TYPING_INDICATOR");
+            event.put("conversationId", conversationId);
+            event.put("userId", userId);
+            event.put("isTyping", isTyping);
+            if (displayName != null) {
+                event.put("displayName", displayName);
+            }
             messagingTemplate.convertAndSend("/topic/conversations/" + conversationId + "/events", event);
         } catch (AccessDeniedException | IllegalArgumentException e) {
             log.warn("Unauthorized typing indicator in conversation {}: {}", conversationId, e.getMessage());
@@ -90,9 +98,10 @@ public class WebSocketChatController {
     public void handleReadReceipt(
             @DestinationVariable String conversationId,
             @Payload Map<String, String> payload,
+            SimpMessageHeaderAccessor headerAccessor,
             Principal principal) {
 
-        String userId = getUserId(principal);
+        String userId = resolveUserId(principal, headerAccessor);
         if (userId == null) return;
 
         try {
@@ -107,8 +116,11 @@ public class WebSocketChatController {
     }
 
     @MessageMapping("/presence")
-    public void handlePresenceUpdate(@Payload Map<String, String> payload, Principal principal) {
-        String userId = getUserId(principal);
+    public void handlePresenceUpdate(
+            @Payload Map<String, String> payload,
+            SimpMessageHeaderAccessor headerAccessor,
+            Principal principal) {
+        String userId = resolveUserId(principal, headerAccessor);
         if (userId == null) return;
 
         String status = payload.getOrDefault("status", "ONLINE");
@@ -125,9 +137,10 @@ public class WebSocketChatController {
     public void handleCallSignal(
             @DestinationVariable String conversationId,
             @Payload Map<String, Object> signal,
+            SimpMessageHeaderAccessor headerAccessor,
             Principal principal) {
 
-        String userId = getUserId(principal);
+        String userId = resolveUserId(principal, headerAccessor);
         if (userId == null) {
             log.warn("Unauthenticated call signal rejected for conversation {}", conversationId);
             return;
@@ -139,8 +152,9 @@ public class WebSocketChatController {
 
             Map<String, Object> enrichedSignal = new HashMap<>(signal);
             enrichedSignal.put("senderId", userId);
-            if (principal instanceof UsernamePasswordAuthenticationToken auth && auth.getPrincipal() instanceof UserPrincipal up) {
-                enrichedSignal.put("senderEmail", up.getEmail());
+            UserPrincipal userPrincipal = resolveUserPrincipal(principal, headerAccessor);
+            if (userPrincipal != null && userPrincipal.getEmail() != null) {
+                enrichedSignal.put("senderEmail", userPrincipal.getEmail());
             }
             enrichedSignal.put("conversationId", conversationId);
             enrichedSignal.put("timestamp", Instant.now().toString());
@@ -154,17 +168,38 @@ public class WebSocketChatController {
         }
     }
 
-    private String getUserId(Principal principal) {
-        if (principal instanceof UsernamePasswordAuthenticationToken auth) {
-            if (auth.getPrincipal() instanceof UserPrincipal userPrincipal) {
-                return userPrincipal.getId();
-            }
-            if (auth.getPrincipal() instanceof String str) {
-                return str;
-            }
+    private String resolveUserId(Principal principal, SimpMessageHeaderAccessor headerAccessor) {
+        UserPrincipal up = resolveUserPrincipal(principal, headerAccessor);
+        if (up != null) {
+            return up.getId();
+        }
+        if (principal instanceof UsernamePasswordAuthenticationToken auth && auth.getPrincipal() instanceof String str) {
+            return str;
         }
         if (principal != null) {
             return principal.getName();
+        }
+        return null;
+    }
+
+    private UserPrincipal resolveUserPrincipal(Principal principal, SimpMessageHeaderAccessor headerAccessor) {
+        if (principal instanceof UsernamePasswordAuthenticationToken auth && auth.getPrincipal() instanceof UserPrincipal up) {
+            return up;
+        }
+        if (headerAccessor != null) {
+            if (headerAccessor.getUser() instanceof UsernamePasswordAuthenticationToken auth && auth.getPrincipal() instanceof UserPrincipal up) {
+                return up;
+            }
+            if (headerAccessor.getSessionAttributes() != null) {
+                Object p = headerAccessor.getSessionAttributes().get("USER_PRINCIPAL");
+                if (p instanceof UserPrincipal up) {
+                    return up;
+                }
+                Object a = headerAccessor.getSessionAttributes().get("USER_AUTH");
+                if (a instanceof UsernamePasswordAuthenticationToken auth && auth.getPrincipal() instanceof UserPrincipal up) {
+                    return up;
+                }
+            }
         }
         return null;
     }

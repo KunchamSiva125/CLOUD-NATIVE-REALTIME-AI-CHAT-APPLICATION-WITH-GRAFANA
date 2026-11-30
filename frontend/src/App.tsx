@@ -49,6 +49,9 @@ export const App: React.FC = () => {
     incomingOffer?: RTCSessionDescriptionInit | null;
   } | null>(null);
 
+  // Real-Time Typing Indicators across all conversations
+  const [typingMap, setTypingMap] = useState<Record<string, string>>({});
+
   // Mobile Detection
   const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' && window.innerWidth < 768);
 
@@ -249,72 +252,116 @@ export const App: React.FC = () => {
     }
   };
 
-  // Real-time STOMP Subscription
+  // Load messages when active conversation changes
   useEffect(() => {
     if (!activeConversationId) return;
-
     loadMessagesForConversation(activeConversationId);
+  }, [activeConversationId]);
 
-    const unsubscribe = stompClient.subscribeToConversation(activeConversationId, (data) => {
-      if (data.type === 'MESSAGE_CREATED' && data.message) {
-        setMessagesMap((prev) => {
-          const current = prev[activeConversationId] || [];
-          // Replace matching clientMessageId outbox item or existing id, or append
-          const existingIdx = current.findIndex(
-            (m) => (m.clientMessageId && m.clientMessageId === data.message.clientMessageId) || m.id === data.message.id
-          );
-          if (existingIdx !== -1) {
-            const copy = [...current];
-            copy[existingIdx] = { ...data.message, outboxStatus: 'SENT' };
-            return { ...prev, [activeConversationId]: copy };
+  // Real-time STOMP Subscription across all conversations (instant multi-chat delivery & typing indicators)
+  useEffect(() => {
+    if (!currentUser || conversations.length === 0) return;
+
+    const unsubs = conversations.map((conv) => {
+      return stompClient.subscribeToConversation(conv.id, (data) => {
+        if (data.type === 'MESSAGE_CREATED' && data.message) {
+          const msg = data.message;
+          // Clear typing indicator for this conversation
+          setTypingMap((prev) => {
+            if (!prev[conv.id]) return prev;
+            const next = { ...prev };
+            delete next[conv.id];
+            return next;
+          });
+
+          // 1. Update message map
+          setMessagesMap((prev) => {
+            const current = prev[conv.id] || [];
+            const existingIdx = current.findIndex(
+              (m) => (m.clientMessageId && m.clientMessageId === msg.clientMessageId) || m.id === msg.id
+            );
+            if (existingIdx !== -1) {
+              const copy = [...current];
+              copy[existingIdx] = { ...msg, outboxStatus: 'SENT' };
+              return { ...prev, [conv.id]: copy };
+            }
+            return { ...prev, [conv.id]: [...current, msg] };
+          });
+
+          // 2. Update conversation list & bring latest conversation to top (WhatsApp/Telegram behavior)
+          setConversations((prev) => {
+            const target = prev.find((c) => c.id === conv.id);
+            if (!target) return prev;
+            const isChatActive = activeConversationId === conv.id;
+            const updated = {
+              ...target,
+              lastMessageText: msg.text,
+              lastMessageAt: msg.createdAt,
+              unreadCount: isChatActive ? 0 : ((target.unreadCount || 0) + 1)
+            };
+            return [updated, ...prev.filter((c) => c.id !== conv.id)];
+          });
+        } else if (data.type === 'TYPING_INDICATOR' && data.userId !== currentUser.id) {
+          if (data.isTyping) {
+            const who = data.displayName || 'Someone';
+            setTypingMap((prev) => ({ ...prev, [conv.id]: who }));
+            setTimeout(() => {
+              setTypingMap((prev) => {
+                if (prev[conv.id] === who) {
+                  const next = { ...prev };
+                  delete next[conv.id];
+                  return next;
+                }
+                return prev;
+              });
+            }, 3500);
+          } else {
+            setTypingMap((prev) => {
+              if (!prev[conv.id]) return prev;
+              const next = { ...prev };
+              delete next[conv.id];
+              return next;
+            });
           }
-          return { ...prev, [activeConversationId]: [...current, data.message] };
-        });
-
-        // Update last message preview in conversations list
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === activeConversationId
-              ? { ...c, lastMessageText: data.message.text, lastMessageAt: data.message.createdAt }
-              : c
-          )
-        );
-      } else if (data.type === 'MESSAGE_UPDATED' && data.message) {
-        setMessagesMap((prev) => ({
-          ...prev,
-          [activeConversationId]: (prev[activeConversationId] || []).map((m) =>
-            m.id === data.message.id ? data.message : m
-          )
-        }));
-      } else if (data.type === 'MESSAGE_DELETED' && data.message) {
-        setMessagesMap((prev) => ({
-          ...prev,
-          [activeConversationId]: (prev[activeConversationId] || []).map((m) =>
-            m.id === data.message.id ? { ...m, deletedAt: data.message.deletedAt, text: '[This message was deleted]' } : m
-          )
-        }));
-      } else if (data.type === 'REACTION_UPDATED' && data.message) {
-        setMessagesMap((prev) => ({
-          ...prev,
-          [activeConversationId]: (prev[activeConversationId] || []).map((m) =>
-            m.id === data.message.id ? { ...m, reactions: data.message.reactions } : m
-          )
-        }));
-      } else if (data.type === 'POLL_VOTED' && data.message) {
-        setMessagesMap((prev) => ({
-          ...prev,
-          [activeConversationId]: (prev[activeConversationId] || []).map((m) =>
-            m.id === data.message.id ? { ...m, poll: data.message.poll } : m
-          )
-        }));
-      } else if (data.type === 'DEVICE_SESSION_REVOKED') {
-        console.warn('Session was revoked remotely by another client or administrator');
-        handleLogout();
-      }
+        } else if (data.type === 'MESSAGE_UPDATED' && data.message) {
+          setMessagesMap((prev) => ({
+            ...prev,
+            [conv.id]: (prev[conv.id] || []).map((m) =>
+              m.id === data.message.id ? data.message : m
+            )
+          }));
+        } else if (data.type === 'MESSAGE_DELETED' && data.message) {
+          setMessagesMap((prev) => ({
+            ...prev,
+            [conv.id]: (prev[conv.id] || []).map((m) =>
+              m.id === data.message.id ? { ...m, deletedAt: data.message.deletedAt, text: '[This message was deleted]' } : m
+            )
+          }));
+        } else if (data.type === 'REACTION_UPDATED' && data.message) {
+          setMessagesMap((prev) => ({
+            ...prev,
+            [conv.id]: (prev[conv.id] || []).map((m) =>
+              m.id === data.message.id ? { ...m, reactions: data.message.reactions } : m
+            )
+          }));
+        } else if (data.type === 'POLL_VOTED' && data.message) {
+          setMessagesMap((prev) => ({
+            ...prev,
+            [conv.id]: (prev[conv.id] || []).map((m) =>
+              m.id === data.message.id ? { ...m, poll: data.message.poll } : m
+            )
+          }));
+        } else if (data.type === 'DEVICE_SESSION_REVOKED') {
+          console.warn('Session was revoked remotely by another client or administrator');
+          handleLogout();
+        }
+      });
     });
 
-    return () => unsubscribe();
-  }, [activeConversationId]);
+    return () => {
+      unsubs.forEach((unsub) => unsub());
+    };
+  }, [conversations.map((c) => c.id).sort().join(','), currentUser?.id, activeConversationId]);
 
   // Real-time WebRTC Incoming Call Listener across conversations
   const activeCallRef = useRef(activeCall);
@@ -631,6 +678,7 @@ export const App: React.FC = () => {
               onCreateConversation={handleCreateConversation}
               availableUsers={availableUsers}
               currentUserId={currentUser?.id || ''}
+              typingMap={typingMap}
             />
           )}
 

@@ -53,6 +53,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                     UsernamePasswordAuthenticationToken auth =
                             new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
                     accessor.setUser(auth);
+                    if (accessor.getSessionAttributes() != null) {
+                        accessor.getSessionAttributes().put("USER_PRINCIPAL", principal);
+                        accessor.getSessionAttributes().put("USER_AUTH", auth);
+                    }
                     log.info("WebSocket connected user: {}", principal.getId());
                 } else {
                     log.warn("Invalid JWT presented during STOMP CONNECT");
@@ -62,7 +66,31 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 log.warn("STOMP CONNECT attempted without Authorization header");
                 throw new AccessDeniedException("Missing STOMP Authorization header");
             }
-        } else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+        } else {
+            // Maintain user principal on all subsequent frames (SUBSCRIBE, SEND, etc.)
+            if (accessor.getUser() == null) {
+                if (accessor.getSessionAttributes() != null && accessor.getSessionAttributes().get("USER_AUTH") instanceof UsernamePasswordAuthenticationToken auth) {
+                    accessor.setUser(auth);
+                } else {
+                    String authHeader = accessor.getFirstNativeHeader("Authorization");
+                    if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                        String token = authHeader.substring(7);
+                        if (jwtTokenProvider.validateToken(token)) {
+                            UserPrincipal principal = jwtTokenProvider.getUserPrincipalFromToken(token);
+                            UsernamePasswordAuthenticationToken auth =
+                                    new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+                            accessor.setUser(auth);
+                            if (accessor.getSessionAttributes() != null) {
+                                accessor.getSessionAttributes().put("USER_PRINCIPAL", principal);
+                                accessor.getSessionAttributes().put("USER_AUTH", auth);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
             String destination = accessor.getDestination();
             if (destination != null) {
                 Matcher matcher = CONVERSATION_TOPIC_PATTERN.matcher(destination);
@@ -91,6 +119,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private UserPrincipal extractPrincipal(StompHeaderAccessor accessor) {
         if (accessor.getUser() instanceof UsernamePasswordAuthenticationToken token
                 && token.getPrincipal() instanceof UserPrincipal principal) {
+            return principal;
+        }
+        if (accessor.getSessionAttributes() != null
+                && accessor.getSessionAttributes().get("USER_PRINCIPAL") instanceof UserPrincipal principal) {
             return principal;
         }
         String authHeader = accessor.getFirstNativeHeader("Authorization");

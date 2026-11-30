@@ -30,6 +30,7 @@ export interface Conversation {
   lastMessageText?: string;
   lastMessageSenderId?: string;
   lastMessageAt?: string;
+  unreadCount?: number;
   pinnedMessageIds?: string[];
   createdAt: string;
   updatedAt: string;

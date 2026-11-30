@@ -10,6 +10,7 @@ interface ConversationListProps {
   onCreateConversation: (type: 'DIRECT' | 'GROUP', title: string, memberIds: string[]) => Promise<void>;
   availableUsers: User[];
   currentUserId: string;
+  typingMap?: Record<string, string>;
 }
 
 export const ConversationList: React.FC<ConversationListProps> = ({
@@ -18,7 +19,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   onSelectConversation,
   onCreateConversation,
   availableUsers,
-  currentUserId
+  currentUserId,
+  typingMap
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'UNREAD' | 'GROUPS'>('ALL');
@@ -475,7 +477,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                     <p
                       style={{
                         fontSize: '0.82rem',
-                        color: isActive ? 'rgba(255, 255, 255, 0.85)' : 'var(--text-secondary)',
+                        color: typingMap?.[conv.id] ? '#10b981' : (isActive ? 'rgba(255, 255, 255, 0.85)' : 'var(--text-secondary)'),
+                        fontWeight: typingMap?.[conv.id] ? 600 : 400,
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -483,7 +486,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                         maxWidth: '200px'
                       }}
                     >
-                      {conv.lastMessageText || 'No messages yet'}
+                      {typingMap?.[conv.id] ? `${typingMap[conv.id]} is typing...` : (conv.lastMessageText || 'No messages yet')}
                     </p>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
