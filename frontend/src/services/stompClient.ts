@@ -65,16 +65,30 @@ class StompChatClient {
       : '';
     const wsEndpoint = (normalizedWsBase ? normalizedWsBase : '') + '/ws';
 
+    // Construct native WebSocket URL (wss:// or ws://) for sub-millisecond latency
+    const isSecure = typeof window !== 'undefined'
+      ? window.location.protocol === 'https:' || normalizedWsBase.startsWith('https://') || normalizedWsBase.startsWith('wss://')
+      : true;
+    const wsProto = isSecure ? 'wss://' : 'ws://';
+    const wsHost = normalizedWsBase
+      ? normalizedWsBase.replace(/^https?:\/\//, '').replace(/^wss?:\/\//, '')
+      : (typeof window !== 'undefined' ? window.location.host : 'localhost:8080');
+    const wsNativeUrl = `${wsProto}${wsHost}/ws`;
+
+    const useNativeWs = typeof window !== 'undefined' && 'WebSocket' in window;
+
     this.client = new Client({
-      // Use SockJS fallback if standard WebSocket handshake encounters proxy/firewall
-      webSocketFactory: () => new SockJS(wsEndpoint),
+      brokerURL: useNativeWs ? wsNativeUrl : undefined,
+      webSocketFactory: useNativeWs ? undefined : () => new SockJS(wsEndpoint),
       connectHeaders: {
         Authorization: `Bearer ${token}`
       },
-      debug: (_str) => {
-        // debug logging
+      debug: (msg) => {
+        if (import.meta.env.DEV) {
+          console.log('[STOMP]', msg);
+        }
       },
-      reconnectDelay: 2500,
+      reconnectDelay: 2000,
       heartbeatIncoming: 10000,
       heartbeatOutgoing: 10000,
       onConnect: () => {

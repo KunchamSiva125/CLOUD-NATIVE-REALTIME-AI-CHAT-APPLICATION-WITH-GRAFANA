@@ -253,10 +253,14 @@ export const App: React.FC = () => {
   };
 
   // Load messages when active conversation changes
+  const activeConversationIdRef = useRef(activeConversationId);
   useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
     if (!activeConversationId) return;
     loadMessagesForConversation(activeConversationId);
   }, [activeConversationId]);
+
+  const convIdsKey = conversations.map((c) => c.id).sort().join(',');
 
   // Real-time STOMP Subscription across all conversations (instant multi-chat delivery & typing indicators)
   useEffect(() => {
@@ -292,7 +296,7 @@ export const App: React.FC = () => {
           setConversations((prev) => {
             const target = prev.find((c) => c.id === conv.id);
             if (!target) return prev;
-            const isChatActive = activeConversationId === conv.id;
+            const isChatActive = activeConversationIdRef.current === conv.id;
             const updated = {
               ...target,
               lastMessageText: msg.text,
@@ -361,7 +365,7 @@ export const App: React.FC = () => {
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, [conversations.map((c) => c.id).sort().join(','), currentUser?.id, activeConversationId]);
+  }, [convIdsKey, currentUser?.id]);
 
   // Real-time WebRTC Incoming Call Listener across conversations
   const activeCallRef = useRef(activeCall);
@@ -369,7 +373,6 @@ export const App: React.FC = () => {
     activeCallRef.current = activeCall;
   }, [activeCall]);
 
-  const convIdsKey = conversations.map((c) => c.id).sort().join(',');
   useEffect(() => {
     if (!currentUser || conversations.length === 0) return;
 
@@ -698,6 +701,8 @@ export const App: React.FC = () => {
                 onBack={isMobile ? () => setActiveConversationId(null) : undefined}
                 onStartCall={handleStartCall}
                 onOpenCalendar={() => setActiveTab('scheduled')}
+                isTypingProp={!!typingMap[activeConversation.id]}
+                typingUserProp={typingMap[activeConversation.id]}
               />
             ) : (
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>

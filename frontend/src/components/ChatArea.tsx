@@ -46,6 +46,8 @@ interface ChatAreaProps {
   onBack?: () => void;
   onStartCall?: (type: 'voice' | 'video') => void;
   onOpenCalendar?: () => void;
+  isTypingProp?: boolean;
+  typingUserProp?: string;
 }
 
 export const ChatArea: React.FC<ChatAreaProps> = ({
@@ -61,7 +63,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   isOnline,
   onBack,
   onStartCall,
-  onOpenCalendar
+  onOpenCalendar,
+  isTypingProp,
+  typingUserProp
 }) => {
   // Resolve other participant for DIRECT conversations
   const otherParticipant = conversation.type === 'DIRECT'
@@ -125,7 +129,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [importanceScores, setImportanceScores] = useState<Record<string, number>>({});
   const [reportModalMessageId, setReportModalMessageId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('Spam or abuse');
-  const [isTypingActive, setIsTypingActive] = useState<boolean>(false);
+  const [localTypingActive, setLocalTypingActive] = useState<boolean>(false);
+  const isTypingActive = isTypingProp !== undefined ? (isTypingProp || localTypingActive) : localTypingActive;
 
   // Language Speaking & Word Translator States
   const [showTranslatorModal, setShowTranslatorModal] = useState(false);
@@ -290,11 +295,11 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     let timer: any;
     const unsub = stompClient.subscribeToConversation(conversation.id, (data) => {
       if (data.type === 'TYPING_INDICATOR' && data.userId !== currentUserId) {
-        setIsTypingActive(!!data.isTyping);
+        setLocalTypingActive(!!data.isTyping);
         clearTimeout(timer);
         if (data.isTyping) {
           timer = setTimeout(() => {
-            setIsTypingActive(false);
+            setLocalTypingActive(false);
           }, 3500);
         }
       }
@@ -839,7 +844,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 color: isTypingActive ? '#10b981' : 'var(--text-muted)',
                 fontWeight: isTypingActive ? 600 : 400
               }}>
-                {isTypingActive ? 'typing...' : (conversation.type === 'DIRECT' ? `${directStatus} • ` : '')}
+                {isTypingActive ? (typingUserProp ? `${typingUserProp} is typing...` : 'typing...') : (conversation.type === 'DIRECT' ? `${directStatus} • ` : '')}
                 {!isTypingActive && `${conversation.memberIds.length} member${conversation.memberIds.length > 1 ? 's' : ''} • E2E Encrypted`}
               </p>
             </div>
@@ -2016,8 +2021,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               <span className="pearl-dot" />
               <span className="pearl-dot" />
             </div>
-            <span style={{ fontSize: '0.78rem', color: 'var(--color-violet-300)', fontStyle: 'italic', letterSpacing: '0.02em' }}>
-              typing...
+            <span style={{ fontSize: '0.78rem', color: '#10b981', fontWeight: 600, letterSpacing: '0.02em' }}>
+              {typingUserProp ? `${typingUserProp} is typing...` : 'typing...'}
             </span>
           </div>
         )}

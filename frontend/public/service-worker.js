@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chatmee-shell-v1';
+const CACHE_NAME = 'chatmee-shell-v2';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -8,22 +8,24 @@ const PRECACHE_ASSETS = [
   '/icon-512.svg'
 ];
 
-// Install event: Precache application shell
+// Install event: Precache application shell and skip waiting immediately
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(PRECACHE_ASSETS);
-    }).then(() => self.skipWaiting())
+    })
   );
 });
 
-// Activate event: Clean up old caches
+// Activate event: Clean up old caches and take control of all open client tabs
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
+            console.log('ChatMee SW: Purged stale cache:', key);
             return caches.delete(key);
           }
         })
@@ -62,12 +64,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigation requests: Network-First falling back to cached shell
-  if (event.request.mode === 'navigate') {
+  // 2. Navigation & HTML requests: Always Network-First so deploys update immediately
+  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match('/index.html');
-      })
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('/index.html'))
     );
     return;
   }
